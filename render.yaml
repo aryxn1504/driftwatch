@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: driftwatch
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DRIFTWATCH_PSI_WARN
+        value: "0.10"
+      - key: DRIFTWATCH_PSI_CRIT
+        value: "0.25"

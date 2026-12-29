@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DriftWatch — MLOps &amp; Model Monitoring Dashboard</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #0a0a0c;
+      --panel2: #121216;
+      --ink: #fafafa;
+      --muted: #a1a1aa;
+      --line: #27272a;
+      --accent: #2ef2c8;
+      --blue: #60a5fa;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      overflow-x: hidden;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 26px 0 60px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+      border: 1px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 13px; background: #07211c;
+    }
+    h1 { font-size: 20px; margin: 0; letter-spacing: -.03em; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line);
+      background: var(--panel); font-size: 11px; color: var(--muted);
+    }
+    .pill b { color: var(--accent); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+    .stat strong { display: block; font-size: 24px; letter-spacing: -.03em; }
+    .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .grid { display: grid; grid-template-columns: 1.25fr .75fr; gap: 18px; align-items: start; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; }
+    .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+      border-radius: 8px; padding: 9px 13px; font: 600 12.5px/1 inherit; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #000; border-color: transparent; }
+    .btn.warn { border-color: #fbbf2466; color: #fde68a; }
+    .btn.danger { border-color: #ef444466; color: #fca5a5; }
+    .btn.small { padding: 5px 9px; font-size: 11px; }
+    .status-badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .status-badge.stable, .status-badge.champion { background: #07211c; color: var(--accent); border: 1px solid #2ef2c855; }
+    .status-badge.moderate, .status-badge.challenger { background: #78350f44; color: #fde68a; border: 1px solid #fbbf2455; }
+    .status-badge.severe { background: #7f1d1d55; color: #fca5a5; border: 1px solid #ef444455; }
+    .status-badge.archived { background: #18181b; color: #a1a1aa; border: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    tr.feat-row { cursor: pointer; }
+    tr.feat-row:hover { background: var(--panel2); }
+    canvas { width: 100%; height: 190px; display: block; border-radius: 8px; background: #060608; border: 1px solid var(--line); margin-top: 10px; }
+    .model-card {
+      padding: 11px 12px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line);
+      margin-top: 9px; font-size: 12.5px;
+    }
+    .model-card.active { border-color: #2ef2c866; }
+    .hint { font-size: 12px; color: var(--muted); }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo mono">DW</div>
+        <div>
+          <h1>DriftWatch</h1>
+          <div class="sub">MLOps &amp; Statistical Model Monitoring · PSI · KS-Test · JS-Divergence · Auto-Retrain</div>
+        </div>
+      </div>
+      <div class="pills mono">
+        <span class="pill">champion: <b id="pVer">—</b></span>
+        <span class="pill">drift: <b id="pDrift">—</b></span>
+        <span class="pill">samples: <b id="pSamples">0</b></span>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><strong id="sOverall">—</strong><span>Overall Drift</span></div>
+      <div class="stat"><strong id="sPredPsi">—</strong><span>Pred Prob PSI</span></div>
+      <div class="stat"><strong id="sF1">—</strong><span>Live Batch F1</span></div>
+      <div class="stat"><strong id="sLat">—</strong><span>Latency p95</span></div>
+    </div>
+
+    <div class="card">
+      <h2 class="mono">01 / Simulate Production Traffic &amp; Trigger Retraining</h2>
+      <div class="row">
+        <button class="btn primary" onclick="simBatch('healthy')">Healthy Batch</button>
+        <button class="btn warn" onclick="simBatch('covariate_drift')">Moderate Covariate Drift</button>
+        <button class="btn danger" onclick="simBatch('severe_drift')">Severe Drift (Recession)</button>
+        <button class="btn danger" onclick="simBatch('concept_drift')">Concept Drift</button>
+        <button class="btn" id="retrainBtn" onclick="retrain()">Auto-Retrain Challenger (RF)</button>
+        <button class="btn" id="rollbackBtn" onclick="rollback()">Rollback Previous</button>
+      </div>
+      <div class="hint mono" id="actionMsg" style="margin-top:9px;">Baseline credit-risk Logistic Regression (v1.0) loaded. Inject drift to watch PSI, KS-test, and JS divergence react live.</div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2 class="mono">02 / Feature Drift Matrix (Click Row to Plot Distribution)</h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Feature</th><th>PSI</th><th>KS Stat</th><th>p-value</th><th>JS Div</th><th>Ref → Cur</th><th>Status</th></tr></thead>
+              <tbody id="driftBody"></tbody>
+            </table>
+          </div>
+          <div class="hint mono" style="margin-top:12px;">
+            Distribution: <b id="histTitle" style="color:var(--ink);">—</b> &nbsp;·&nbsp;
+            <span style="color:#60a5fa;">■ Reference</span> &nbsp;·&nbsp;
+            <span style="color:#2ef2c8;">■ Production</span>
+          </div>
+          <canvas id="histCanvas" width="680" height="190"></canvas>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2 class="mono">03 / Model Registry &amp; Rollback</h2>
+          <div id="modelsArea" class="hint">Loading versions...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    let lastFeatures = [];
+    let selectedFeature = null;
+
+    function drawHistogram(feat) {
+      if (!feat) return;
+      selectedFeature = feat.feature;
+      $('histTitle').textContent = `${feat.feature} (PSI ${feat.psi})`;
+      const c = $('histCanvas');
+      const rect = c.getBoundingClientRect();
+      const w = Math.max(320, Math.round(rect.width || 680));
+      const h = 190;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = w * dpr; c.height = h * dpr;
+      const ctx = c.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const ref = feat.histogram.reference;
+      const cur = feat.histogram.current;
+      const maxV = Math.max(0.1, ...ref, ...cur) * 1.15;
+      const pad = 26;
+      const groupW = (w - pad * 2) / ref.length;
+      const barW = Math.max(4, groupW * 0.36);
+
+      ref.forEach((v, i) => {
+        const x = pad + i * groupW + 2;
+        const bh = (v / maxV) * (h - pad * 2);
+        ctx.fillStyle = '#60a5faaa';
+        ctx.fillRect(x, h - pad - bh, barW, bh);
+
+        const cv = cur[i];
+        const cbh = (cv / maxV) * (h - pad * 2);
+        ctx.fillStyle = '#2ef2c8cc';
+        ctx.fillRect(x + barW + 2, h - pad - cbh, barW, cbh);
+      });
+
+      ctx.fillStyle = '#71717a'; ctx.font = '10px ui-monospace, monospace';
+      ctx.fillText(feat.histogram.labels[0], pad, h - 8);
+      ctx.fillText(feat.histogram.labels[feat.histogram.labels.length - 1], w - pad - 34, h - 8);
+    }
+
+    async function refresh() {
+      const [d, m] = await Promise.all([
+        fetch('/api/drift').then((r) => r.json()),
+        fetch('/api/models').then((r) => r.json()),
+      ]);
+      $('pVer').textContent = m.active_version || '—';
+      $('pDrift').textContent = (d.overall_status || '—').toUpperCase();
+      $('pSamples').textContent = d.sample_count ?? 0;
+
+      $('sOverall').textContent = (d.overall_status || '—').toUpperCase();
+      $('sOverall').style.color = d.overall_status === 'severe' ? '#f87171' : d.overall_status === 'moderate' ? '#fbbf24' : '#2ef2c8';
+      $('sPredPsi').textContent = d.prediction_drift ? d.prediction_drift.psi.toFixed(3) : '—';
+      $('sF1').textContent = d.live_performance ? `${(d.live_performance.f1 * 100).toFixed(1)}%` : '—';
+      $('sLat').textContent = d.latency_p95_ms !== undefined ? `${d.latency_p95_ms} ms` : '—';
+
+      lastFeatures = d.features || [];
+      $('driftBody').innerHTML = lastFeatures.map((f, i) => `
+        <tr class="feat-row" onclick="selectFeat(${i})">
+          <td class="mono"><b>${esc(f.feature)}</b></td>
+          <td class="mono">${f.psi.toFixed(3)}</td>
+          <td class="mono">${f.ks_stat.toFixed(3)}</td>
+          <td class="mono">${f.ks_pvalue < 0.001 ? '<0.001' : f.ks_pvalue.toFixed(3)}</td>
+          <td class="mono">${f.js_divergence.toFixed(3)}</td>
+          <td class="mono">${f.ref_mean} → ${f.cur_mean}</td>
+          <td><span class="status-badge ${f.status}">${f.status}</span></td>
+        </tr>
+      `).join('');
+
+      const activeFeat = lastFeatures.find((x) => x.feature === selectedFeature) || lastFeatures[0];
+      if (activeFeat) drawHistogram(activeFeat);
+
+      $('modelsArea').innerHTML = (m.models || []).map((mv) => `
+        <div class="model-card ${mv.status === 'champion' ? 'active' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <b class="mono">${esc(mv.version)} · ${esc(mv.algorithm)}</b>
+            <span class="status-badge ${mv.status}">${mv.status}</span>
+          </div>
+          <div class="hint mono" style="margin-top:4px;">F1: ${(mv.f1 * 100).toFixed(1)}% · AUC: ${mv.roc_auc.toFixed(3)} · Acc: ${(mv.accuracy * 100).toFixed(1)}%</div>
+          <div class="hint mono">${mv.train_samples} samples · ${esc(mv.trained_on)}</div>
+          ${mv.status !== 'champion'
+            ? `<button class="btn small" style="margin-top:7px;" onclick="rollbackTo('${mv.version}')">Promote / Rollback to ${mv.version}</button>`
+            : ''}
+        </div>
+      `).join('');
+    }
+
+    function selectFeat(idx) { drawHistogram(lastFeatures[idx]); }
+
+    async function simBatch(scenario) {
+      $('actionMsg').textContent = `Scoring 200-row ${scenario} batch...`;
+      const res = await fetch('/api/simulate/batch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenario, n_samples: 200 }),
+      }).then((r) => r.json());
+      $('actionMsg').textContent = `Scored ${res.samples} ${scenario} samples on ${res.model_version} · batch F1 ${(res.batch_f1 * 100).toFixed(1)}% · avg ${res.avg_latency_ms} ms`;
+      await refresh();
+    }
+
+    async function retrain() {
+      $('retrainBtn').disabled = true;
+      try {
+        const res = await fetch('/api/models/retrain', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ algorithm: 'random_forest', promote_if_better: true }),
+        }).then((r) => r.json());
+        $('actionMsg').textContent = res.promoted
+          ? `Trained & PROMOTED challenger ${res.challenger.version} (F1 ${(res.challenger.f1 * 100).toFixed(1)}%, AUC ${res.challenger.roc_auc.toFixed(3)})!`
+          : `Trained challenger ${res.challenger.version} (F1 ${(res.challenger.f1 * 100).toFixed(1)}%) — kept current champion.`;
+        await refresh();
+      } finally {
+        $('retrainBtn').disabled = false;
+      }
+    }
+
+    async function rollback() {
+      const resp = await fetch('/api/models/rollback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const res = await resp.json();
+      $('actionMsg').textContent = resp.ok ? `Rolled back active champion to ${res.active_version}.` : (res.detail || 'Rollback failed.');
+      await refresh();
+    }
+
+    async function rollbackTo(ver) {
+      await fetch('/api/models/rollback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: ver }) });
+      $('actionMsg').textContent = `Active champion switched to ${ver}.`;
+      await refresh();
+    }
+
+    window.addEventListener('resize', () => {
+      const activeFeat = lastFeatures.find((x) => x.feature === selectedFeature) || lastFeatures[0];
+      if (activeFeat) drawHistogram(activeFeat);
+    });
+    refresh();
+  </script>
+</body>
+</html>
